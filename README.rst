@@ -2,6 +2,31 @@
 Rasterio
 ========
 
+.. note::
+
+   **This is a fork of** `rasterio/rasterio <https://github.com/rasterio/rasterio>`__ **with a faster**
+   ``rasterize`` **for Shapely geometries.** It is not the official version: for that, and for its
+   documentation and support, go there. ``pip install rasterio`` installs the official one.
+
+   45,667 polygons with 6 million points, drawn on 5490 x 5490 cells, against rasterio ``9b7ca10``
+   (1.6.0.dev0) with GDAL 3.12.2 on x86-64 Linux (Ryzen 7 5700X), least of 3 runs:
+
+   ============================================  ======  ======  ===========
+   call                                          before  after
+   ============================================  ======  ======  ===========
+   ``rasterize`` with Shapely geometries         2.69 s  0.77 s  3.5x faster
+   ``geometry_mask`` with Shapely geometries     2.62 s  0.71 s  3.7x faster
+   ``rasterize`` with GeoJSON-like dicts         0.52 s  0.52 s  the same
+   ============================================  ======  ======  ===========
+
+   What changed: a Shapely geometry used to be turned into a Python tuple for each of its points. GDAL
+   now reads the geometry's WKB directly. Geometry collections, linear rings and geometries with empty
+   parts are still built the original way.
+
+   The cells drawn were identical, there and in 1,584 comparisons with unusual shapes, and rasterio's
+   tests for features and masks pass. One visible difference: the warning for a skipped shape shows the
+   Shapely geometry and not its GeoJSON.
+
 Rasterio reads and writes geospatial raster data.
 
 .. image:: https://github.com/rasterio/rasterio/actions/workflows/tests.yaml/badge.svg
