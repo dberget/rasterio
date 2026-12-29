@@ -32,6 +32,12 @@ from rasterio.errors import InvalidShapeError, ShapeSkipWarning
 log = logging.getLogger(__name__)
 
 
+# Types that _geom_from_wkb handles.
+WKB_GEOMETRY_TYPES = frozenset((
+    "Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"
+))
+
+
 def _shapes(image, mask, connectivity, transform):
     """
     Return a generator of (polygon, value) for each each set of adjacent pixels
@@ -333,6 +339,41 @@ def _sieve(image, size, out, mask, connectivity):
     return norm_out
 
 
+cdef OGRGeometryH _geom_from_wkb(object geometry):
+    """Build an OGR geometry from the WKB of a shapely geometry.
+
+    Much faster than going through the coordinate tuples of its
+    `__geo_interface__`. Returns NULL for anything that must be built from
+    GeoJSON: other objects, geometry collections, linear rings, empty
+    geometries, and geometries with empty parts.
+    """
+    cdef OGRGeometryH geom = NULL
+    cdef const unsigned char[::1] view
+    cdef int i
+
+    if (
+        getattr(geometry, "geom_type", None) not in WKB_GEOMETRY_TYPES
+        or getattr(geometry, "is_empty", True)
+    ):
+        return NULL
+
+    wkb = getattr(geometry, "wkb", None)
+    if not isinstance(wkb, bytes) or not wkb:
+        return NULL
+
+    view = wkb
+    if OGR_G_CreateFromWkb(<const void *>&view[0], NULL, &geom, <int>len(wkb)) != 0:
+        _deleteOgrGeom(geom)
+        return NULL
+
+    for i in range(OGR_G_GetGeometryCount(geom)):
+        if OGR_G_IsEmpty(OGR_G_GetGeometryRef(geom, i)):
+            _deleteOgrGeom(geom)
+            return NULL
+
+    return geom
+
+
 def _rasterize(shapes, image, transform, all_touched, merge_alg, skip_invalid=True):
     """Burns input geometries into `image`.
 
@@ -421,7 +462,9 @@ def _rasterize(shapes, image, transform, all_touched, merge_alg, skip_invalid=Tr
 
         for index, (geometry, value) in enumerate(all_shapes):
             try:
-                geoms[index] = OGRGeomBuilder().build(geometry)
+                geoms[index] = _geom_from_wkb(geometry)
+                if geoms[index] == NULL:
+                    geoms[index] = OGRGeomBuilder().build(geometry)
                 pixel_values[index] = <double>value
             except Exception as error:
                 if skip_invalid:

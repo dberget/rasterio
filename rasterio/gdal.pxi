@@ -553,6 +553,8 @@ cdef extern from "ogr_api.h" nogil:
     void OGR_G_AddPoint(OGRGeometryH geometry, double x, double y, double z)
     void OGR_G_AddPoint_2D(OGRGeometryH geometry, double x, double y)
     void OGR_G_CloseRings(OGRGeometryH geometry)
+    OGRErr OGR_G_CreateFromWkb(const void *bytes, OGRSpatialReferenceH srs,
+                               OGRGeometryH *geometry, int nbytes)
     OGRGeometryH OGR_G_CreateGeometry(int wkbtypecode)
     OGRGeometryH OGR_G_CreateGeometryFromJson(const char *json)
     void OGR_G_DestroyGeometry(OGRGeometryH geometry)
@@ -569,6 +571,7 @@ cdef extern from "ogr_api.h" nogil:
     double OGR_G_GetZ(OGRGeometryH geometry, int n)
     void OGR_G_ImportFromWkb(OGRGeometryH geometry, unsigned char *bytes,
                              int nbytes)
+    int OGR_G_IsEmpty(OGRGeometryH geometry)
     int OGR_G_WkbSize(OGRGeometryH geometry)
     OGRErr OGR_L_CreateFeature(OGRLayerH layer, OGRFeatureH feature)
     int OGR_L_CreateField(OGRLayerH layer, OGRFieldDefnH, int flexible)

@@ -1356,3 +1356,34 @@ def test_sieve_3d_size_guard(size, image):
     """Verify fix for gh-3412."""
     sieved = sieve(image, size)
     assert np.all(sieved == 0)
+
+
+@pytest.mark.parametrize(
+    "wkt",
+    [
+        "POINT (3 4)",
+        "MULTIPOINT ((3 4), (7 1))",
+        "LINESTRING (0 0, 9 7)",
+        "MULTILINESTRING ((0 0, 9 7), (1 8, 8 1))",
+        "POLYGON ((1 1, 9 1, 9 9, 1 9, 1 1), (3 3, 6 3, 6 6, 3 6, 3 3))",
+        "POLYGON Z ((1 1 5, 9 1 5, 9 9 5, 1 1 5))",
+        "MULTIPOLYGON (((0 0, 4 0, 4 4, 0 0)), ((5 5, 9 5, 9 9, 5 5)))",
+        "MULTIPOLYGON (((0 0, 4 0, 4 4, 0 0)), EMPTY)",
+        "GEOMETRYCOLLECTION (POINT (1 8), POLYGON ((4 4, 9 4, 9 9, 4 4)))",
+    ],
+)
+def test_rasterize_shapely_same_as_geojson(wkt):
+    """Shapely geometries, read from their WKB, and their GeoJSON give the same."""
+    shapely = pytest.importorskip("shapely")
+    geom = shapely.from_wkt(wkt)
+    result = rasterize([(geom, 2)], out_shape=(10, 10))
+    assert result.any()
+    assert np.array_equal(result, rasterize([(geom.__geo_interface__, 2)], out_shape=(10, 10)))
+
+
+def test_rasterize_shapely_empty_skipped():
+    """An empty shapely geometry is skipped with a warning."""
+    shapely = pytest.importorskip("shapely")
+    with pytest.warns(ShapeSkipWarning):
+        result = rasterize([(shapely.from_wkt("POLYGON EMPTY"), 2)], out_shape=(10, 10))
+    assert not result.any()

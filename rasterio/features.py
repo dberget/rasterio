@@ -340,7 +340,9 @@ def rasterize(
             geom = item
             value = default_value
 
-        geom = getattr(geom, "__geo_interface__", None) or geom
+        # Shapely geometries stay as they are: _rasterize reads their WKB.
+        if not hasattr(geom, "geom_type"):
+            geom = getattr(geom, "__geo_interface__", None) or geom
 
         shape_values.append(value)
         valid_shapes.append((geom, value))
